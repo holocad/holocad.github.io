@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://holocad.github.io/sitemap.xml
