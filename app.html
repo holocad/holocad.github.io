@@ -6010,6 +6010,7 @@ header [onclick^="openContextualGuide"]{display:none!important}
 // ===== HOLOCAD cloud (Firebase). Paste your Firebase web-app config between the quotes. Leave empty to stay in local-only mode. =====
 const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authDomain: 'holocad-7b38b.firebaseapp.com', projectId: 'holocad-7b38b', appId: '1:728945009571:web:4382ff7c5781fc7cb07016' };
 (() => {
+  const OWNER_EMAIL = 'holocad.studio@gmail.com';
   window.cloudEnabled = !!HOLOCAD_CLOUD.apiKey;
   if (!window.cloudEnabled) return;
   const $ = id => document.getElementById(id), SDK = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-';
@@ -6035,6 +6036,10 @@ const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authD
     if (u) {
       const guess = '@' + (u.email || 'creator').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
       Object.assign(creatorProfile, { isAuthenticated: true, provider: 'google', emailOrAccount: u.email || '', uid: u.uid, name: creatorProfile.name && creatorProfile.name !== 'Guest Creator' ? creatorProfile.name : (u.displayName || 'Creator'), handle: creatorProfile.handle && creatorProfile.handle !== '@guestcreator' ? creatorProfile.handle : guess });
+      if ((u.email || '').toLowerCase() === OWNER_EMAIL) {
+        if (!creatorProfile.handle || ['@guestcreator', guess].includes(creatorProfile.handle)) creatorProfile.handle = '@holocad';
+        if (!creatorProfile.name || creatorProfile.name === u.displayName || creatorProfile.name === 'Guest Creator') creatorProfile.name = 'HOLOCAD';
+      }
       if (u.photoURL && !creatorProfile.avatarCustom) creatorProfile.avatar = u.photoURL;
     } else Object.assign(creatorProfile, { isAuthenticated: false, uid: '' });
     persistCreatorProfile(); redraw(); buttons(); fetchGallery();
@@ -6092,7 +6097,8 @@ const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authD
       await load();
       const s = await db.collection('gallery').orderBy('createdAt', 'desc').limit(60).get(), posts = [];
       s.forEach(d => { const v = d.data(); posts.push({ id: d.id, cloud: true, sourceProjectId: v.sourceProjectId || '', isOwnedByCurrentUser: !!user && v.authorUid === user.uid, isPublic: true, title: v.title, author: v.author, authorHandle: v.authorHandle, authorUid: v.authorUid, likes: v.likes || 0, remixes: v.remixes || 0, likedByCurrentUser: !!user && (v.likedBy || []).includes(user.uid), desc: v.desc, objects: Array.from({ length: v.partCount || 0 }, () => ({})), pins: [] }); });
-      communityBlueprints = [...posts, ...communityBlueprints.filter(SEED)];
+      const official = new Set(posts.filter(c => c.authorHandle === '@holocad').map(c => c.title));
+      communityBlueprints = [...posts, ...communityBlueprints.filter(SEED).filter(c => !official.has(c.title))];
       renderCommunityGrid();
     } catch (e) { console.warn(e); }
   }
@@ -6139,10 +6145,33 @@ const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authD
   };
   // ---- interface
   const cls = $('tcUngroupBtn').className, mk = (t, f) => { const b = document.createElement('button'); b.className = cls; b.textContent = t; b.onclick = f; return b; };
+  async function publishOfficial() {
+    if (!user || (user.email || '').toLowerCase() !== OWNER_EMAIL) return showToast('Only the HOLOCAD account can publish the official samples');
+    const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    let made = 0, posted = 0, skipped = 0;
+    try {
+      for (const [i, s] of DEFAULT_COMMUNITY_BLUEPRINTS.entries()) {
+        const pid = 'proj-official-' + slug(s.title), gid = 'official-' + slug(s.title);
+        if (!savedProjects.some(p => p.id === pid)) { savedProjects.unshift({ id: pid, title: s.title, updatedAt: Date.now(), objects: JSON.parse(JSON.stringify(s.objects)), pins: JSON.parse(JSON.stringify(s.pins || [])) }); made++; }
+        const ref = db.collection('gallery').doc(gid);
+        if ((await ref.get()).exists) { skipped++; continue; }
+        const data = JSON.stringify({ objects: s.objects, pins: s.pins || [] });
+        if (data.length > 900000) continue;
+        const b = db.batch();
+        b.set(ref, { title: s.title.slice(0, 80), desc: String(s.desc || '').slice(0, 600), author: 'HOLOCAD', authorHandle: '@holocad', authorUid: user.uid, sourceProjectId: pid, partCount: s.objects.length, likes: 0, likedBy: [], remixes: 0, createdAt: Date.now() + i });
+        b.set(db.collection('galleryData').doc(gid), { authorUid: user.uid, data });
+        await b.commit(); posted++;
+      }
+      persistSavedProjects(); redraw(); await syncNow(true); await fetchGallery();
+      showToast(`Official samples: ${made} project(s) created, ${posted} published, ${skipped} already online`);
+    } catch (e) { fail(e); }
+  }
+  window.publishOfficialSamples = publishOfficial;
+  const offBtn = mk('★ Publish official samples', publishOfficial);
   const signBtn = mk('Sign in with Google', signIn), syncBtn = mk('☁ Sync now', () => syncNow(false)), stat = Object.assign(document.createElement('span'), { className: 'ribLbl' });
   function status(t) { stat.textContent = t; }
-  function buttons() { signBtn.style.display = user ? 'none' : ''; syncBtn.style.display = user ? '' : 'none'; stat.textContent = user ? (lastSync ? `Synced ${lastSync}` : user.email || '') : 'Not signed in'; }
-  document.querySelector('.ribPanel[data-panel=share]').append(Object.assign(document.createElement('span'), { className: 'h-4 w-[1px] bg-slate-700/80 mx-0.5' }), signBtn, syncBtn, stat); buttons();
+  function buttons() { offBtn.style.display = user && (user.email || '').toLowerCase() === OWNER_EMAIL ? '' : 'none'; signBtn.style.display = user ? 'none' : ''; syncBtn.style.display = user ? '' : 'none'; stat.textContent = user ? (lastSync ? `Synced ${lastSync}` : user.email || '') : 'Not signed in'; }
+  document.querySelector('.ribPanel[data-panel=share]').append(Object.assign(document.createElement('span'), { className: 'h-4 w-[1px] bg-slate-700/80 mx-0.5' }), signBtn, syncBtn, offBtn, stat); buttons();
   document.querySelectorAll('[onclick^="quickDemoSignIn"]').forEach(b => { b.textContent = 'Sign in with Google'; });
   const MAP = { 'LOCAL GALLERY': 'COMMUNITY GALLERY', '⇧ Save to Gallery': '⇧ Publish to Community', '⇧ Save Now': '⇧ Publish Now', 'Select Project to Save': 'Select Project to Publish', 'My Gallery Posts': 'My Community Posts', 'Save to Gallery': 'Publish to Community', 'Your profile is stored only in this browser.': 'Sign in with Google to back up your projects in the cloud and publish to the community.', 'Local profile · this browser only': 'Signed in with Google', 'Clone sample blueprints to remix in CAD Studio, or save your own creations here. Everything stays in this browser on this device.': 'Clone community blueprints to remix in CAD Studio, or publish your own creations for everyone. Sign in with Google to publish and like.' };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
