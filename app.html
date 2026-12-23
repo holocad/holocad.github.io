@@ -6047,6 +6047,7 @@ const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authD
   // ---- project sync (three-way, newest-safe)
   const col = () => db.collection('users').doc(user.uid).collection('projects');
   async function push(p) { const s = body(p); if (s.length > 900000) { showToast(`"${p.title}" is too big for the cloud (large images?). It stays on this device.`); return null; } const h = hash(s); await col().doc(p.id).set({ title: String(p.title || '').slice(0, 80), hash: h, updatedAt: Date.now(), data: s }); return h; }
+  const tomb = () => ({ deleted: true, title: '', hash: '', updatedAt: Date.now(), data: '' });
   const fromDoc = (id, d) => { const v = JSON.parse(d.data); return { id, title: v.t, objects: v.o, pins: v.n, updatedAt: d.updatedAt || Date.now() }; };
   async function syncNow(quiet) {
     if (!user || syncing) return;
@@ -6057,31 +6058,32 @@ const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authD
       snap.forEach(d => { cloud[d.id] = d.data(); });
       for (const p of savedProjects.slice()) {
         const h = hash(body(p)), c = cloud[p.id], last = meta[p.id];
-        if (!c) { if (last && last === h) { savedProjects = savedProjects.filter(x => x.id !== p.id); delete meta[p.id]; down++; } else { const r = await push(p); if (r) { meta[p.id] = r; up++; } } }
+        if (!c) { const r = await push(p); if (r) { meta[p.id] = r; up++; } }
+        else if (c.deleted) { if (last && last === h) { savedProjects = savedProjects.filter(x => x.id !== p.id); delete meta[p.id]; down++; } else { const r = await push(p); if (r) { meta[p.id] = r; up++; } } }
         else if (c.hash === h) meta[p.id] = h;
         else if (last === c.hash) { const r = await push(p); if (r) { meta[p.id] = r; up++; } }
         else if (last === h) { const i = savedProjects.findIndex(x => x.id === p.id); savedProjects[i] = { ...p, ...fromDoc(p.id, c) }; meta[p.id] = c.hash; down++; if (activeTabId === p.id) rebuild3DSceneFromProject(savedProjects[i]); }
         else { const copy = { ...fromDoc('proj-' + Date.now() + Math.random().toString(36).slice(2, 5), c) }; copy.title += ' (cloud copy)'; savedProjects.unshift(copy); const r = await push(p); if (r) meta[p.id] = r; conf++; }
       }
-      for (const id of Object.keys(cloud)) if (!savedProjects.some(p => p.id === id)) {
-        if (meta[id]) { await col().doc(id).delete(); delete meta[id]; }
+      for (const id of Object.keys(cloud)) if (!savedProjects.some(p => p.id === id) && !cloud[id].deleted) {
+        if (meta[id]) { await col().doc(id).set(tomb()); delete meta[id]; }
         else { savedProjects.unshift(fromDoc(id, cloud[id])); meta[id] = cloud[id].hash; down++; }
       }
       setMeta(meta); known = new Set(savedProjects.map(p => p.id)); persistSavedProjects(true); redraw();
       lastSync = new Date().toLocaleTimeString(); status(`Synced ${lastSync}`);
       if (!quiet || up + down + conf) showToast(`Cloud sync done: ${up} uploaded, ${down} downloaded${conf ? `, ${conf} conflict(s) kept as copies` : ''}`);
-    } catch (e) { status('Sync failed'); fail(e); } finally { syncing = false; }
+    } catch (e) { status('Sync failed: ' + (e.code || e.message)); fail(e); } finally { syncing = false; }
   }
   window.syncNow = syncNow;
   async function pushChanged() {
     if (!user || syncing) return;
     try {
       const meta = getMeta(), ids = new Set(savedProjects.map(p => p.id));
-      for (const id of known) if (!ids.has(id)) { await col().doc(id).delete(); delete meta[id]; }
+      for (const id of known) if (!ids.has(id)) { await col().doc(id).set(tomb()); delete meta[id]; }
       for (const p of savedProjects) {
         const h = hash(body(p)); if (meta[p.id] === h) continue;
         const d = await col().doc(p.id).get();
-        if (d.exists && d.data().hash !== meta[p.id] && d.data().hash !== h) return syncNow(true);
+        if (d.exists && !d.data().deleted && d.data().hash !== meta[p.id] && d.data().hash !== h) return syncNow(true);
         const r = await push(p); if (r) meta[p.id] = r;
       }
       setMeta(meta); known = ids; status(`Synced ${new Date().toLocaleTimeString()}`);
@@ -6161,16 +6163,28 @@ const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authD
         b.set(db.collection('galleryData').doc(gid), { authorUid: user.uid, data });
         await b.commit(); posted++;
       }
-      persistSavedProjects(); redraw(); await syncNow(true); await fetchGallery();
-      showToast(`Official samples: ${made} project(s) created, ${posted} published, ${skipped} already online`);
+      persistSavedProjects(true); redraw();
+      for (let i = 0; i < 50 && syncing; i++) await new Promise(r => setTimeout(r, 200));
+      await syncNow(true); await fetchGallery();
+      const mine = savedProjects.filter(p => p.id.startsWith('proj-official-')).length;
+      showToast(`Official samples: ${made} project(s) created, ${posted} published, ${skipped} already online. My Projects now holds ${mine} of them.`);
+      switchToLibrarySection('myprojects');
     } catch (e) { fail(e); }
   }
   window.publishOfficialSamples = publishOfficial;
+  async function cloudCheck() {
+    if (!user) return showToast('Sign in with Google first');
+    const out = [`Signed in as ${user.email}`, `Local projects on this device: ${savedProjects.length}`];
+    try { const s = await col().get(); out.push(`Projects in your cloud account: ${s.size}`); } catch (e) { out.push(`Cannot read cloud projects: ${e.code || e.message}`, 'Fix: Firebase, Firestore, Rules: paste firestore.rules again and Publish.'); }
+    try { const s = await db.collection('gallery').limit(200).get(); let mine = 0; s.forEach(d => { if (d.data().authorUid === user.uid) mine++; }); out.push(`Community posts by you: ${mine}`); } catch (e) { out.push(`Cannot read community: ${e.code || e.message}`); }
+    alert(out.join('\n'));
+  }
+  window.cloudCheck = cloudCheck;
   const offBtn = mk('★ Publish official samples', publishOfficial);
-  const signBtn = mk('Sign in with Google', signIn), syncBtn = mk('☁ Sync now', () => syncNow(false)), stat = Object.assign(document.createElement('span'), { className: 'ribLbl' });
+  const signBtn = mk('Sign in with Google', signIn), syncBtn = mk('☁ Sync now', () => syncNow(false)), checkBtn = mk('Cloud check', cloudCheck), stat = Object.assign(document.createElement('span'), { className: 'ribLbl' });
   function status(t) { stat.textContent = t; }
-  function buttons() { offBtn.style.display = user && (user.email || '').toLowerCase() === OWNER_EMAIL ? '' : 'none'; signBtn.style.display = user ? 'none' : ''; syncBtn.style.display = user ? '' : 'none'; stat.textContent = user ? (lastSync ? `Synced ${lastSync}` : user.email || '') : 'Not signed in'; }
-  document.querySelector('.ribPanel[data-panel=share]').append(Object.assign(document.createElement('span'), { className: 'h-4 w-[1px] bg-slate-700/80 mx-0.5' }), signBtn, syncBtn, offBtn, stat); buttons();
+  function buttons() { checkBtn.style.display = user ? '' : 'none'; offBtn.style.display = user && (user.email || '').toLowerCase() === OWNER_EMAIL ? '' : 'none'; signBtn.style.display = user ? 'none' : ''; syncBtn.style.display = user ? '' : 'none'; stat.textContent = user ? (lastSync ? `Synced ${lastSync}` : user.email || '') : 'Not signed in'; }
+  document.querySelector('.ribPanel[data-panel=share]').append(Object.assign(document.createElement('span'), { className: 'h-4 w-[1px] bg-slate-700/80 mx-0.5' }), signBtn, syncBtn, checkBtn, offBtn, stat); buttons();
   document.querySelectorAll('[onclick^="quickDemoSignIn"]').forEach(b => { b.textContent = 'Sign in with Google'; });
   const MAP = { 'Local Gallery': 'Community', 'Explore Local Gallery': 'Explore Community', 'Gallery Posts': 'Community Posts', 'Save to Local Gallery': 'Publish to Community', 'All assemblies are auto-saved locally in your browser. Export or publish to Local Gallery anytime.': 'All assemblies are auto-saved in your browser. Sign in with Google to back them up and publish to the community anytime.', 'LOCAL GALLERY': 'COMMUNITY GALLERY', '⇧ Save to Gallery': '⇧ Publish to Community', '⇧ Save Now': '⇧ Publish Now', 'Select Project to Save': 'Select Project to Publish', 'My Gallery Posts': 'My Community Posts', 'Save to Gallery': 'Publish to Community', 'Your profile is stored only in this browser.': 'Sign in with Google to back up your projects in the cloud and publish to the community.', 'Local profile · this browser only': 'Signed in with Google', 'Clone sample blueprints to remix in CAD Studio, or save your own creations here. Everything stays in this browser on this device.': 'Clone community blueprints to remix in CAD Studio, or publish your own creations for everyone. Sign in with Google to publish and like.' };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
