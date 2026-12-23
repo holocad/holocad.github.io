@@ -53,11 +53,12 @@ footer{padding:40px 6vw calc(40px + env(safe-area-inset-bottom));display:flex;fl
 @media(max-width:760px){nav div a:not(.btn){display:none}section{justify-content:flex-end}section.r{align-items:flex-start}section[data-s]{padding-top:46vh}}
 @media(prefers-reduced-motion:reduce){body::before{animation:none}html{scroll-behavior:auto}}
 </style>
+<link rel="stylesheet" href="fx.css">
 </head>
-<body>
+<body class="home">
 <nav><a class="logo" href="#top">HOLOCAD</a><div><a href="#tour">Features</a><a href="#flow">Workflow</a><a href="#faq">FAQ</a><a class="btn" href="app.html">Open studio</a></div></nav>
 <main id="top">
-<section data-s="0"><div class="t"><h1>Sculpt in CAD.<br>Command in air.</h1><p>A free 3D design and hologram studio that runs in your browser. Build a model, move it with your hands, then send it to your 3D printer. Click anywhere to shatter the hologram.</p><div class="row"><a class="btn" href="app.html?go=new">Start designing</a><a class="btn ghost" href="app.html?go=ar">Try the hologram demo</a></div></div></section>
+<section data-s="0"><div class="t"><h1>Sculpt in CAD.<br>Command in air.</h1><p>A free 3D design and hologram studio that runs in your browser. Build a model, move it with your hands, then send it to your 3D printer. Click anywhere to shatter the hologram.</p><div class="row"><a class="btn" href="app.html?go=new">Start designing</a><a class="btn ghost" href="app.html">Explore the library</a></div></div></section>
 <section class="r" id="tour" data-s="1" data-a="#ffb62e" data-b="#ff4d6d"><div class="t"><h2>Precision you can print</h2><p>Stack 20 ready-made shapes on a virtual 256 mm print bed.</p><ul><li>Type width, height and depth in millimetres</li><li>Turn any shape into a hole that cuts through solids</li><li>Align, mirror, group and add real 3D text</li></ul></div></section>
 <section data-s="2" data-a="#ff3dcb" data-b="#7a5cff"><div class="t"><h2>Pictures become blocks</h2><p>Drop in an image and rebuild it as 3D blocks, a raised relief or a standing cutout card with callout pins.</p></div></section>
 <section class="r" data-s="3" data-a="#35ffa6" data-b="#22e4ff"><div class="t"><h2>Present it like a hologram</h2><p>Switch on your webcam and rotate or explode your assembly with hand gestures. Video is processed on your device. No camera? Use the on-screen gesture simulator.</p></div></section>
@@ -101,6 +102,7 @@ addEventListener('pointerdown',e=>{if(!e.target.closest('a,summary,nav'))for(let
 const size=()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
 let spin=0,last=performance.now();
 (function loop(){requestAnimationFrame(loop);const now=performance.now(),k=Math.min(8,(now-last)/16.7),ease=calm?1:1-Math.pow(.945,k),damp=Math.pow(.9,k);last=now;const t=shapes[shape];for(let i=0;i<N*3;i++){vel[i]*=damp;pos[i]+=(t[i]-pos[i])*ease+vel[i];col[i]+=(goal[i]-col[i])*ease}
+if(window.fxPointer){const h=2*cam.position.z*Math.tan(cam.fov*Math.PI/360),q=holo.scale.x,cx=(mx*h*cam.aspect-holo.position.x)/q,cy=(-my*h-holo.position.y)/q;for(let i=0;i<N*3;i+=3){const dx=pos[i]-cx,dy=pos[i+1]-cy,d=dx*dx+dy*dy;if(d<1){const f=(1-d)*.035*k;vel[i]+=dx*f;vel[i+1]+=dy*f}}}
 geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true;
 if(!calm){spin+=.004*k;rings.forEach((m,i)=>m.rotation.z+=(i%2?-1:1)*.006*k*(i+1))}
 const wide=innerWidth>=760,px=wide?side*2.7:0;holo.position.x+=(px-holo.position.x)*ease;holo.position.y=wide?0:1.5;holo.scale.setScalar(wide?1:.62);rings.forEach(m=>{m.position.x=holo.position.x;m.visible=wide});
@@ -108,5 +110,6 @@ holo.rotation.y=Math.sin(spin*1.6)*.45+mx*.9;holo.rotation.x=my*.5;renderer.rend
 }catch(e){console.warn(e)}
 document.querySelectorAll('section').forEach(s=>io.observe(s));
 </script>
+<script src="fx.js"></script>
 </body>
 </html>

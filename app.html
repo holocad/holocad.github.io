@@ -226,6 +226,7 @@
     #workspaceView canvas{touch-action:none}
     @media(max-width:767px){#cadLeftDock,#rightInspectorPanel{position:absolute;top:0;bottom:0;width:80vw;max-width:320px;z-index:20;padding-bottom:64px;background:#050811f2}#cadLeftDock{left:0}#rightInspectorPanel{right:0}}
   </style>
+<link rel="stylesheet" href="fx.css">
 </head>
 <body class="cyber-bg min-h-screen flex flex-col">
   <!-- =====================================================================
@@ -6196,5 +6197,6 @@ const HOLOCAD_CLOUD = { apiKey: 'AIzaSyBTog3oyk3DMwqZnISvfxhnzxGoOFqcrkg', authD
   addEventListener('online', () => { if (user) syncNow(true); });
 })();
 </script>
+<script src="fx.js"></script>
 </body>
 </html>
