@@ -25,7 +25,7 @@ background:radial-gradient(240px circle at var(--x,50%) var(--y,50%),#00f0ff30,t
 #section-showcase>section:first-child{background:radial-gradient(70% 90% at 50% 0,#00f0ff26,transparent),linear-gradient(160deg,#0d1030f2,#05060ff2);box-shadow:inset 0 0 0 1px #00f0ff66,inset 0 0 60px #ff2bd622}
 #section-showcase>section:first-child::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#00f0ff,#ff2bd6,transparent);animation:fxScan 4s linear infinite;pointer-events:none}
 @keyframes fxScan{to{top:100%}}
-#section-showcase .float-anim svg{transform:perspective(500px) rotateX(var(--lx,0deg)) rotateY(var(--ly,0deg)) scale(1.18);filter:drop-shadow(0 0 16px #00f0ff99);transition:transform .15s}
+#section-showcase .float-anim svg{scale:1.18;filter:drop-shadow(0 0 16px #00f0ff99)}
 
 /* Tiêu đề glitch một lần */
 .home h1,#section-showcase h1{animation:fxGlitch .7s steps(2,end) .2s 1}
@@ -39,17 +39,25 @@ background:radial-gradient(240px circle at var(--x,50%) var(--y,50%),#00f0ff30,t
 .fx-aim{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px;border:1px solid #00f0ff;border-radius:50%;border-left-color:transparent;border-right-color:transparent;pointer-events:none;z-index:50;transition:width .15s,height .15s,margin .15s}
 .fx-aim.on{width:52px;height:52px;margin:-26px;border-color:#ff2bd6 transparent}
 
-/* Lao vào hologram */
-.fx-wipe{animation:fxWipe .22s steps(5,end) forwards}
-@keyframes fxWipe{40%{transform:translateX(14px) skewX(-12deg);filter:drop-shadow(-6px 0 #ff2bd6)}to{opacity:0;clip-path:inset(100% 0 0 0)}}
-.fx-diving nav{transition:opacity .3s;opacity:0}.fx-diving nav .fx-snd,.fx-diving .fx-aim{display:none}
-.fx-line{position:fixed;left:0;right:0;top:0;height:3px;background:#00f0ff;box-shadow:0 0 24px 6px #00f0ff88;z-index:60;pointer-events:none;animation:fxLine .3s linear forwards}
-@keyframes fxLine{99%{opacity:1}to{top:100%;opacity:0}}
+/* Lao vào hologram (6 giây) */
+.home .fx-wipe{animation:fxWipe .9s ease-in forwards}
+@keyframes fxWipe{30%{transform:translateX(8px) skewX(-6deg);filter:drop-shadow(-5px 0 #ff2bd6) drop-shadow(5px 0 #00f0ff)}to{opacity:0;filter:blur(10px);transform:translateY(-28px)}}
+.fx-diving nav{transition:opacity .8s;opacity:0}.fx-diving nav .fx-snd,.fx-diving .fx-aim{display:none}
+.fx-logo{--l:min(46vmin,320px);position:fixed;left:50%;top:42%;width:var(--l);height:var(--l);margin:calc(var(--l)/-2);z-index:60;pointer-events:none;animation:fxZoom .9s 5.1s cubic-bezier(.6,0,.9,.4) forwards}
+.fx-logo svg{width:100%;height:100%;display:block;clip-path:inset(0 0 100% 0);animation:fxShow .8s 3.2s linear forwards}
+.fx-logo b{position:absolute;top:108%;left:50%;translate:-50% 0;font:900 clamp(28px,7vmin,52px) Orbitron,sans-serif;letter-spacing:.2em;padding-left:.2em;color:#eaffff;text-shadow:0 0 18px #00f0ff;opacity:0;animation:fxType .6s 4.05s forwards}
+.fx-logo i{position:absolute;left:-30%;right:-30%;top:0;height:3px;background:#fff;box-shadow:0 0 26px 7px #00f0ff;opacity:0;animation:fxSweep .8s 3.2s linear}
+.fx-jolt{width:100%;height:100%;animation:fxJolt .38s 4.7s steps(1,end)}
+@keyframes fxShow{to{clip-path:inset(0 0 0 0)}}
+@keyframes fxSweep{from{top:0;opacity:1}to{top:100%;opacity:1}}
+@keyframes fxType{from{opacity:0;letter-spacing:.7em;filter:blur(8px)}to{opacity:1}}
+@keyframes fxJolt{0%{transform:translate(-18px,4px) skewX(16deg) scale(1.08);filter:brightness(3) drop-shadow(-14px 0 #ff2bd6) drop-shadow(14px 0 #00f0ff)}30%{transform:translate(16px,-6px) skewX(-20deg);filter:invert(1)}55%{transform:translate(-7px,2px);filter:brightness(2) drop-shadow(8px 0 #ff2bd6)}80%,100%{transform:none;filter:none}}
+@keyframes fxZoom{to{transform:scale(12);opacity:0}}
 .fx-flash{position:fixed;inset:0;z-index:999;pointer-events:none;background:#05060f}
-.fx-flash.out{opacity:0;animation:fxOut .25s .95s forwards}
+.fx-flash.out{opacity:0;animation:fxOut .35s 5.65s forwards}
 @keyframes fxOut{40%{opacity:1;background:#bffaff}to{opacity:1;background:#05060f}}
-.fx-flash.in{animation:fxReveal .55s ease-out forwards}
+.fx-flash.in{animation:fxReveal .8s ease-out forwards}
 @keyframes fxReveal{to{opacity:0;visibility:hidden}}
 .fx-snd{font:700 12px Orbitron,sans-serif;color:#00f0ff;background:none;border:1px solid #00f0ff66;padding:7px 10px;cursor:pointer}
 
-@media(prefers-reduced-motion:reduce){body.home::after,#portalShell::before,#portalShell [id^="section-"],.home h1,#section-showcase h1,#section-showcase>section:first-child::after{animation:none}.fx-aim,.fx-flash,.fx-line{display:none}}
+@media(prefers-reduced-motion:reduce){body.home::after,#portalShell::before,#portalShell [id^="section-"],.home h1,#section-showcase h1,#section-showcase>section:first-child::after{animation:none}.fx-aim,.fx-flash,.fx-logo{display:none}}
