@@ -5,34 +5,86 @@
   const fine = matchMedia('(pointer:fine)').matches;
   const home = document.body.classList.contains('home');
 
-  const gate = (dir, rings) => {
-    const g = document.createElement('div');
-    g.className = 'fx-gate ' + dir;
-    g.setAttribute('aria-hidden', 'true');
-    g.innerHTML = rings ? '<i></i><i></i><i></i>' : '';
-    document.body.append(g);
-    return g;
+  const add = (cls, tag = 'div') => {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.setAttribute('aria-hidden', 'true');
+    document.body.append(el);
+    return el;
   };
+  const store = (s, k, v) => { try { return v === undefined ? window[s].getItem(k) : window[s].setItem(k, v); } catch (e) { return null; } };
 
-  // Mở cửa khi đến từ trang chủ
-  try {
-    if (!home && sessionStorage.getItem('holocad.fx')) {
-      sessionStorage.removeItem('holocad.fx');
-      const g = gate('in');
-      setTimeout(() => g.remove(), 800);
-    }
-  } catch (e) {}
+  // Đến từ trang chủ: library hiện dần
+  if (!home && store('sessionStorage', 'holocad.fx') === '1') {
+    store('sessionStorage', 'holocad.fx', '0');
+    const el = add('fx-flash in');
+    setTimeout(() => el.remove(), 800);
+  }
 
   if (home) {
+    let muted = store('localStorage', 'holocad.mute') === '1', busy = false, ctx;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fx-snd';
+    const label = () => { btn.textContent = muted ? '♪ OFF' : '♪ ON'; btn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); };
+    btn.onclick = () => { muted = !muted; store('localStorage', 'holocad.mute', muted ? '1' : '0'); label(); };
+    label();
+    document.querySelector('nav .btn').before(btn);
+
+    // Âm thanh tổng hợp bằng Web Audio, không cần file
+    const sound = () => {
+      if (muted) return;
+      try {
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        ctx.resume();
+        const t = ctx.currentTime;
+        const tone = (type, f1, f2, start, len, vol, attack = .02) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f1, t + start);
+          o.frequency.exponentialRampToValueAtTime(f2, t + start + len);
+          g.gain.setValueAtTime(.0001, t + start);
+          g.gain.exponentialRampToValueAtTime(vol, t + start + attack);
+          g.gain.exponentialRampToValueAtTime(.0001, t + start + len);
+          o.connect(g).connect(ctx.destination);
+          o.start(t + start);
+          o.stop(t + start + len);
+        };
+        tone('sawtooth', 55, 440, 0, .9, .09, .6);      // tụ năng lượng
+        tone('sine', 220, 1760, .1, .8, .07, .5);
+        tone('square', 1500, 2400, .6, .3, .035);       // laser
+        tone('sine', 160, 32, .9, .45, .5);             // bụp trầm
+        const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate * .35, ctx.sampleRate), d = buf.getChannelData(0), g = ctx.createGain();
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+        n.buffer = buf;
+        g.gain.value = .18;
+        n.connect(g).connect(ctx.destination);
+        n.start(t + .9);
+      } catch (e) {}
+    };
+
     addEventListener('click', e => {
       const a = e.target.closest('a[href^="app.html"]');
-      if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (!a || busy || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      try { sessionStorage.setItem('holocad.fx', '1'); } catch (err) {}
-      gate('out', true);
-      setTimeout(() => { location.href = a.href; }, 650);
+      busy = true;
+      store('sessionStorage', 'holocad.fx', '1');
+      const go = () => { location.href = a.href; };
+      document.querySelectorAll('main :is(h1,h2,h3,p,li,.btn,.card,details), #legal :is(h2,details), footer').forEach(el => {
+        const top = el.getBoundingClientRect().top;
+        el.style.animationDelay = Math.max(0, Math.min(1, top / innerHeight)) * .22 + 's';
+        el.classList.add('fx-wipe');
+      });
+      document.body.classList.add('fx-diving');
+      add('fx-line');
+      add('fx-flash out');
+      sound();
+      window.fxT = performance.now();
+      setTimeout(go, window.fxReady ? 1220 : 500);
+      // Bấm thêm lần nữa để bỏ qua
+      setTimeout(() => { addEventListener('pointerdown', go, { once: true }); addEventListener('keydown', go, { once: true }); }, 100);
     });
-    addEventListener('pageshow', () => document.querySelectorAll('.fx-gate').forEach(g => g.remove()));
+    addEventListener('pageshow', e => { if (e.persisted && busy) location.reload(); });
   }
 
   if (!fine) return;

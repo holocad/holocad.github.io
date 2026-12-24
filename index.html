@@ -100,8 +100,18 @@ let mx=0,my=0;
 addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
 addEventListener('pointerdown',e=>{if(!e.target.closest('a,summary,nav'))for(let i=0;i<N*3;i++)vel[i]+=(R()-.5)*.6});
 const size=()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+const cube=new Float32Array(N*3);for(let i=0;i<N;i++){const p=[R()<.5?-1.5:1.5,R()<.5?-1.5:1.5,R()<.5?-1.5:1.5];p[i%3]=R()*3-1.5;if(i%5==0){p[1]=1.5;p[0]=R()*3-1.5;p[2]=R()*3-1.5}cube.set(p,i*3)}
+const laser=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-2,-2],[2,-2],[2,2],[-2,2]].map(v=>new THREE.Vector3(v[0],0,v[1]))),new THREE.LineBasicMaterial({color:0xffffff}));laser.visible=false;holo.add(laser);
+const lo=new THREE.Color('#00f3ff'),hi=new THREE.Color('#b829ea'),tc=new THREE.Color();let from;
+const dive=ms=>{const p=Math.min(1,ms/1200),c=v=>Math.max(0,Math.min(1,v)),g=c((p-.12)/.38),b=c((p-.5)/.25),o=c((p-.75)/.25),L=-1.7+3.4*b,cs=Math.cos(g*g*6),sn=Math.sin(g*g*6),m=1-.65*g;
+if(!from)from=pos.slice();
+for(let j=0;j<N*3;j+=3){const y=cube[j+1];if(b>0&&y<=L){const e=o>0?1:.3,w=1+o*o*1.4;tc.copy(lo).lerp(hi,(y+1.5)/3);for(let a=0;a<3;a++)pos[j+a]+=(cube[j+a]*w-pos[j+a])*e;col[j]+=(tc.r-col[j])*.3;col[j+1]+=(tc.g-col[j+1])*.3;col[j+2]+=(tc.b-col[j+2])*.3}else{pos[j]=(from[j]*cs-from[j+2]*sn)*m;pos[j+1]=from[j+1]*m;pos[j+2]=(from[j]*sn+from[j+2]*cs)*m}}
+geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true;
+holo.position.x*=1-g*.2;holo.position.y*=1-g*.2;holo.scale.setScalar(innerWidth<760?.7:1);holo.rotation.x+=(.6-holo.rotation.x)*g*.2;holo.rotation.y+=(.785-holo.rotation.y)*g*.2;
+rings.forEach(r=>r.visible=false);laser.visible=b>0&&b<1;laser.position.y=L;cam.position.z=9-8.4*o*o*o;renderer.render(scene,cam)};
+window.fxReady=true;
 let spin=0,last=performance.now();
-(function loop(){requestAnimationFrame(loop);const now=performance.now(),k=Math.min(8,(now-last)/16.7),ease=calm?1:1-Math.pow(.945,k),damp=Math.pow(.9,k);last=now;const t=shapes[shape];for(let i=0;i<N*3;i++){vel[i]*=damp;pos[i]+=(t[i]-pos[i])*ease+vel[i];col[i]+=(goal[i]-col[i])*ease}
+(function loop(){requestAnimationFrame(loop);const now=performance.now(),k=Math.min(8,(now-last)/16.7),ease=calm?1:1-Math.pow(.945,k),damp=Math.pow(.9,k);last=now;if(window.fxT){dive(now-window.fxT);return}const t=shapes[shape];for(let i=0;i<N*3;i++){vel[i]*=damp;pos[i]+=(t[i]-pos[i])*ease+vel[i];col[i]+=(goal[i]-col[i])*ease}
 if(window.fxPointer){const h=2*cam.position.z*Math.tan(cam.fov*Math.PI/360),q=holo.scale.x,cx=(mx*h*cam.aspect-holo.position.x)/q,cy=(-my*h-holo.position.y)/q;for(let i=0;i<N*3;i+=3){const dx=pos[i]-cx,dy=pos[i+1]-cy,d=dx*dx+dy*dy;if(d<1){const f=(1-d)*.035*k;vel[i]+=dx*f;vel[i+1]+=dy*f}}}
 geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true;
 if(!calm){spin+=.004*k;rings.forEach((m,i)=>m.rotation.z+=(i%2?-1:1)*.006*k*(i+1))}

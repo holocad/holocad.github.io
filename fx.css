@@ -39,17 +39,17 @@ background:radial-gradient(240px circle at var(--x,50%) var(--y,50%),#00f0ff30,t
 .fx-aim{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px;border:1px solid #00f0ff;border-radius:50%;border-left-color:transparent;border-right-color:transparent;pointer-events:none;z-index:50;transition:width .15s,height .15s,margin .15s}
 .fx-aim.on{width:52px;height:52px;margin:-26px;border-color:#ff2bd6 transparent}
 
-/* Cổng chuyển cảnh */
-.fx-gate{position:fixed;inset:0;z-index:999;pointer-events:none;display:grid;place-items:center;overflow:hidden}
-.fx-gate i{position:absolute;width:30vmax;aspect-ratio:1;border:3px solid #00f0ff;clip-path:none;transform:rotate(45deg) scale(0);animation:fxWarp .6s cubic-bezier(.6,0,.8,.4) forwards}
-.fx-gate i:nth-child(2){border-color:#ff2bd6;animation-delay:.08s}
-.fx-gate i:nth-child(3){animation-delay:.16s}
-.fx-gate.out{background:#05060f00;animation:fxDark .7s forwards}
-@keyframes fxWarp{to{transform:rotate(225deg) scale(7)}}
-@keyframes fxDark{60%,to{background:#05060f}}
-.fx-gate.in::before,.fx-gate.in::after{content:"";position:absolute;left:0;right:0;height:50%;background:#05060f;animation:fxDoor .55s .1s cubic-bezier(.7,0,.2,1) forwards}
-.fx-gate.in::before{top:0;border-bottom:2px solid #00f0ff;--to:-101%}
-.fx-gate.in::after{bottom:0;border-top:2px solid #ff2bd6;--to:101%}
-@keyframes fxDoor{to{transform:translateY(var(--to))}}
+/* Lao vào hologram */
+.fx-wipe{animation:fxWipe .22s steps(5,end) forwards}
+@keyframes fxWipe{40%{transform:translateX(14px) skewX(-12deg);filter:drop-shadow(-6px 0 #ff2bd6)}to{opacity:0;clip-path:inset(100% 0 0 0)}}
+.fx-diving nav{transition:opacity .3s;opacity:0}.fx-diving nav .fx-snd,.fx-diving .fx-aim{display:none}
+.fx-line{position:fixed;left:0;right:0;top:0;height:3px;background:#00f0ff;box-shadow:0 0 24px 6px #00f0ff88;z-index:60;pointer-events:none;animation:fxLine .3s linear forwards}
+@keyframes fxLine{99%{opacity:1}to{top:100%;opacity:0}}
+.fx-flash{position:fixed;inset:0;z-index:999;pointer-events:none;background:#05060f}
+.fx-flash.out{opacity:0;animation:fxOut .25s .95s forwards}
+@keyframes fxOut{40%{opacity:1;background:#bffaff}to{opacity:1;background:#05060f}}
+.fx-flash.in{animation:fxReveal .55s ease-out forwards}
+@keyframes fxReveal{to{opacity:0;visibility:hidden}}
+.fx-snd{font:700 12px Orbitron,sans-serif;color:#00f0ff;background:none;border:1px solid #00f0ff66;padding:7px 10px;cursor:pointer}
 
-@media(prefers-reduced-motion:reduce){body.home::after,#portalShell::before,#portalShell [id^="section-"],.home h1,#section-showcase h1,#section-showcase>section:first-child::after{animation:none}.fx-aim,.fx-gate{display:none}}
+@media(prefers-reduced-motion:reduce){body.home::after,#portalShell::before,#portalShell [id^="section-"],.home h1,#section-showcase h1,#section-showcase>section:first-child::after{animation:none}.fx-aim,.fx-flash,.fx-line{display:none}}
